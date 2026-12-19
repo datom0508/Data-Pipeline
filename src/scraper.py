@@ -1,13 +1,24 @@
 from __future__ import annotations
 
+import hashlib
 import logging
+import re
+import unicodedata
+from pathlib import Path
 from typing import Any
 
 import requests
 
+try:
+    from src.converter import article_to_markdown
+except ImportError:
+    from converter import article_to_markdown
+
 BASE_URL = "https://support.optisigns.com/api/v2/help_center"
 DEFAULT_LOCALE = "en-us"
 DEFAULT_TIMEOUT = 20
+DEFAULT_OUTPUT_DIR = Path("data/articles")
+MAX_FILENAME_LEN = 120
 
 logging.basicConfig(
     level=logging.INFO,
@@ -141,19 +152,77 @@ def fetch_articles(
     return articles
 
 
-if __name__ == "__main__":
-    fetched = fetch_articles(limit=40)
-    print(f"\nTotal articles fetched: {len(fetched)}")
-    youtube_articles = [
-        a for a in fetched if "youtube" in a["title"].lower()
-    ]
-    print(f"YouTube-related articles ({len(youtube_articles)}):")
-    for yt in youtube_articles:
-        print(f"  - [{yt['id']}] {yt['title']} -> {yt['html_url']}")
+def slugify_title(title: str, fallback_id: int | str | None = None) -> str:
+    """Convert an article title into a clean, cross-platform filename slug."""
+    normalized = unicodedata.normalize("NFKD", title or "")
+    ascii_text = normalized.encode("ascii", "ignore").decode("ascii")
+    slug = re.sub(r"[^a-zA-Z0-9]+", "-", ascii_text).strip("-").lower()
+    if len(slug) > MAX_FILENAME_LEN:
+        slug = slug[:MAX_FILENAME_LEN].rstrip("-")
+    if not slug:
+        return f"article-{fallback_id}" if fallback_id is not None else "untitled"
+    return slug
 
-    print("\nSample (first 5 articles):")
-    for idx, art in enumerate(fetched[:5], start=1):
-        print(
-            f"  {idx}. [{art['id']}] {art['title']} "
-            f"(updated: {art['updated_at']}, html_len: {len(art['body'])})"
+
+def save_articles_to_markdown(
+    articles: list[dict[str, Any]],
+    output_dir: Path | str = DEFAULT_OUTPUT_DIR,
+) -> list[dict[str, Any]]:
+    """Convert fetched articles to Markdown and save each as <title>.md."""
+    out_path = Path(output_dir)
+    out_path.mkdir(parents=True, exist_ok=True)
+
+    saved_records: list[dict[str, Any]] = []
+    used_slugs: set[str] = set()
+
+    for article in articles:
+        base_slug = slugify_title(article.get("title", ""), fallback_id=article.get("id"))
+        slug = base_slug
+        if slug in used_slugs:
+            slug = f"{base_slug}-{article['id']}"
+        used_slugs.add(slug)
+
+        markdown_content = article_to_markdown(article)
+        content_hash = hashlib.sha256(markdown_content.encode("utf-8")).hexdigest()
+
+        file_path = out_path / f"{slug}.md"
+        file_path.write_text(markdown_content, encoding="utf-8")
+
+        saved_records.append(
+            {
+                "id": article["id"],
+                "title": article["title"],
+                "slug": slug,
+                "filename": file_path.name,
+                "path": str(file_path),
+                "html_url": article["html_url"],
+                "updated_at": article.get("updated_at"),
+                "content_hash": content_hash,
+            }
         )
+
+    logger.info("Saved %d Markdown files to %s.", len(saved_records), out_path.resolve())
+    return saved_records
+
+
+def scrape_and_save(
+    limit: int = 40,
+    output_dir: Path | str = DEFAULT_OUTPUT_DIR,
+) -> list[dict[str, Any]]:
+    """Fetch articles from Zendesk API and save them as Markdown files."""
+    articles = fetch_articles(limit=limit)
+    return save_articles_to_markdown(articles, output_dir=output_dir)
+
+
+if __name__ == "__main__":
+    saved = scrape_and_save(limit=40)
+    print(f"\nSaved {len(saved)} Markdown files to {DEFAULT_OUTPUT_DIR}:")
+
+    youtube_files = [r for r in saved if "youtube" in r["title"].lower()]
+    print(f"YouTube-related files ({len(youtube_files)}):")
+    for rec in youtube_files:
+        print(f"  - {rec['filename']} -> {rec['html_url']}")
+
+    print("\nSample (first 5 files):")
+    for idx, rec in enumerate(saved[:5], start=1):
+        print(f"  {idx}. {rec['filename']} (id={rec['id']}, updated={rec['updated_at']})")
