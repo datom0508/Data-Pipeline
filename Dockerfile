@@ -13,4 +13,6 @@ COPY src/ ./src/
 
 RUN mkdir -p /app/data/articles
 
+ENTRYPOINT ["python"]
 CMD ["main.py"]
+
