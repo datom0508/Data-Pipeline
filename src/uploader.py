@@ -1,5 +1,3 @@
-"""Programmatically upload and delta-sync Markdown articles to a Gemini File Search Store."""
-
 from __future__ import annotations
 
 import hashlib

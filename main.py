@@ -136,7 +136,7 @@ def main() -> int:
             store_display_name=args.store_name,
             artifact_path=args.artifact_path,
         )
-    except Exception:  # noqa: BLE001
+    except Exception:
         logger.exception("Daily job failed with an unhandled error.")
         return 1
 

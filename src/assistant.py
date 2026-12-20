@@ -22,7 +22,6 @@ except ImportError:
 DEFAULT_MODEL = "gemini-2.5-flash"
 SANITY_CHECK_QUESTION = "How do I add a YouTube video?"
 
-# Verbatim system prompt required by the take-home specification.
 SYSTEM_PROMPT = (
     "You are OptiBot, the customer-support bot for OptiSigns.com.\n"
     "• Tone: helpful, factual, concise.\n"
