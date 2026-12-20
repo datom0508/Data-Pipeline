@@ -1,0 +1,19 @@
+{
+  "status": "success",
+  "started_at": "2026-12-20T04:01:14.628431+00:00",
+  "finished_at": "2026-12-20T04:01:19.742084+00:00",
+  "duration_seconds": 5.11,
+  "articles_scraped": 40,
+  "store_name": "fileSearchStores/optisignsstore-ppfzwnh4qe63",
+  "display_name": "optisigns-store",
+  "added": 0,
+  "updated": 0,
+  "skipped": 40,
+  "failed": 0,
+  "files_uploaded": 0,
+  "chunks_embedded": 0,
+  "chunking_config": {
+    "max_tokens_per_chunk": 400,
+    "max_overlap_tokens": 40
+  }
+}
